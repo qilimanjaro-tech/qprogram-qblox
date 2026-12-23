@@ -141,8 +141,8 @@ class Scope(MeasurementOperation):
             Default ``None``.
 
     Raises:
-        ValidationError: If ``averaging`` is not a ``bool``, or if ``trigger_level`` is not ``None``
-            or a number in ``[-1, 1]``.
+        ValidationError: If ``averaging`` is not a ``bool`` or a numpy bool, or if ``trigger_level``
+            is not ``None`` or a number in ``[-1, 1]``.
     """
 
     def __init__(

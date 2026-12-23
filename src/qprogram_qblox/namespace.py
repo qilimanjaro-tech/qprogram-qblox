@@ -132,10 +132,10 @@ class QbloxNamespace(VendorNamespace):
 
         Raises:
             ValidationError: If ``bus`` is already scoped in this program, if ``averaging`` is not a
-                ``bool``, if ``trigger_level`` is not ``None`` or a number in ``[-1, 1]``, if ``name``
-                is empty, is not a string, or is already used by another measurement in the program,
-                or if ``bus`` is a [`BusRef`][qprogram.BusRef] from another schema than the one
-                attached to the program.
+                ``bool`` or a numpy bool, if ``trigger_level`` is not ``None`` or a number in
+                ``[-1, 1]``, if ``name`` is empty, is not a string, or is already used by another
+                measurement in the program, or if ``bus`` is a [`BusRef`][qprogram.BusRef] from
+                another schema than the one attached to the program.
         """
         if any(isinstance(node, Scope) and node.bus == bus for node in self._program.body.walk()):
             msg = f"bus {bus!r} is already scoped in this program; a QRM has one scope, so scope each bus once"

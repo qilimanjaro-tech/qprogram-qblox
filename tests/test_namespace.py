@@ -150,6 +150,12 @@ def test_scope_same_bus_inside_a_block_rejected(qblox_program):
         qblox_program.qblox.scope("readout")
 
 
+def test_scope_averaging_that_is_not_a_bool_rejected_at_call(qblox_program):
+    with pytest.raises(ValidationError, match="averaging must be a bool"):
+        qblox_program.qblox.scope("readout", averaging="yes")
+    assert qblox_program.body.elements == []
+
+
 def test_scope_trigger_level_outside_range_rejected_at_call(qblox_program):
     with pytest.raises(ValidationError, match="trigger_level"):
         qblox_program.qblox.scope("readout", trigger_level=1.5)
