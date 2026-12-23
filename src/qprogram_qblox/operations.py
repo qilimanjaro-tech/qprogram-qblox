@@ -36,6 +36,7 @@ from __future__ import annotations
 from numbers import Real
 from typing import TYPE_CHECKING, ClassVar
 
+import numpy as np
 from qprogram.errors import ValidationError
 from qprogram.operations.operation import MeasurementField, MeasurementOperation, Operation, normalize_fields
 
@@ -132,7 +133,8 @@ class Scope(MeasurementOperation):
             is stored under.
         averaging (bool): ``True`` adds every trigger into the scope buffer and divides by their
             count. ``False`` overwrites the buffer on each trigger, so the trace is the last one
-            only. Applied to both input paths. Default ``True``.
+            only. Applied to both input paths. A numpy bool is accepted and stored as a ``bool``.
+            Default ``True``.
         trigger_level (float | None): ``None`` triggers on the sequencer's acquisitions. A number in
             ``[-1, 1]`` triggers instead when the input crosses that level, on both input paths.
             Any real number is accepted, numpy scalars included, and stored as a ``float``.
@@ -150,7 +152,7 @@ class Scope(MeasurementOperation):
         averaging: bool = True,
         trigger_level: float | None = None,
     ) -> None:
-        if not isinstance(averaging, bool):
+        if not isinstance(averaging, bool | np.bool_):
             msg = f"averaging must be a bool, got {averaging!r}"
             raise ValidationError(msg)
         if trigger_level is not None and (
@@ -160,7 +162,7 @@ class Scope(MeasurementOperation):
             raise ValidationError(msg)
         self.bus = bus
         self.handle = handle
-        self.averaging = averaging
+        self.averaging = bool(averaging)
         self.trigger_level = None if trigger_level is None else float(trigger_level)
         self.fields: tuple[str, ...] = normalize_fields((MeasurementField.RAW,))
 

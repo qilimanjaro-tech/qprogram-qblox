@@ -185,7 +185,13 @@ def test_scope_trigger_level_accepts_any_real_and_stores_a_float(level):
     assert op.trigger_level == pytest.approx(float(level))
 
 
-@pytest.mark.parametrize("averaging", ["yes", 1, 0, None])
+@pytest.mark.parametrize("averaging", [True, False, np.True_, np.False_])
+def test_scope_averaging_accepts_a_numpy_bool_and_stores_a_bool(averaging):
+    op = Scope("readout", handle=MeasurementHandle("scope0"), averaging=averaging)
+    assert op.averaging is bool(averaging)
+
+
+@pytest.mark.parametrize("averaging", ["yes", 1, 0, None, np.int64(1)])
 def test_scope_averaging_that_is_not_a_bool_rejected(averaging):
     with pytest.raises(ValidationError, match="averaging must be a bool, got"):
         Scope("readout", handle=MeasurementHandle("scope0"), averaging=averaging)
