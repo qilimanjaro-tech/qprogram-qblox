@@ -239,10 +239,11 @@ A malformed qblox line fails on load rather than loading with content missing. E
 - A missing required argument, or a keyword the constructor does not accept.
 - A `name=` value that is not a quoted string: `name=5` reports `measurement name= must be a quoted string, got 5`.
 - A `qblox.scope` line with no name: `qblox.scope "readout_q0"` reports `qblox.scope needs its name as a quoted string, as in name="scope0"`.
+- A `qblox.scope` line whose `averaging` is not `true` or `false`: `averaging=1` reports `averaging must be a bool, got 1`.
 - A `qblox.scope` line whose `trigger_level` is outside `[-1, 1]`: `trigger_level=1.5` reports `trigger_level must be None or a number in [-1, 1], got 1.5`.
 - A `require` line the installed extension cannot satisfy.
 
-Argument *types* are not checked, because the parser feeds the tokens straight into the constructor. `qblox.set_markers "drive_q0" 0001` loads with a mask of `1`, the number. Keep the quotes on values that are strings.
+Beyond the checks above, argument *types* are not checked, because the parser feeds the tokens straight into the constructor. `qblox.set_markers "drive_q0" 0001` loads with a mask of `1`, the number. Keep the quotes on values that are strings.
 
 ## See also
 

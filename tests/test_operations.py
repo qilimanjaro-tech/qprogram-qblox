@@ -21,7 +21,9 @@ each node declares for itself.
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 
+import numpy as np
 import pytest
 from qprogram import MeasurementField, MeasurementHandle, ValidationError, Variable
 from qprogram.waveforms import IQPair, Square
@@ -174,6 +176,25 @@ def test_scope_trigger_level_in_range_accepted(level):
 def test_scope_trigger_level_outside_range_rejected(level):
     with pytest.raises(ValidationError, match=r"trigger_level must be None or a number in \[-1, 1\]"):
         Scope("readout", handle=MeasurementHandle("scope0"), trigger_level=level)
+
+
+@pytest.mark.parametrize("level", [1, np.int64(1), np.float32(0.5), np.float64(0.5), Fraction(1, 2)])
+def test_scope_trigger_level_accepts_any_real_and_stores_a_float(level):
+    op = Scope("readout", handle=MeasurementHandle("scope0"), trigger_level=level)
+    assert type(op.trigger_level) is float
+    assert op.trigger_level == pytest.approx(float(level))
+
+
+@pytest.mark.parametrize("averaging", [True, False, np.True_, np.False_])
+def test_scope_averaging_accepts_a_numpy_bool_and_stores_a_bool(averaging):
+    op = Scope("readout", handle=MeasurementHandle("scope0"), averaging=averaging)
+    assert op.averaging is bool(averaging)
+
+
+@pytest.mark.parametrize("averaging", ["yes", 1, 0, None, np.int64(1)])
+def test_scope_averaging_that_is_not_a_bool_rejected(averaging):
+    with pytest.raises(ValidationError, match="averaging must be a bool, got"):
+        Scope("readout", handle=MeasurementHandle("scope0"), averaging=averaging)
 
 
 def test_scope_introspection():
