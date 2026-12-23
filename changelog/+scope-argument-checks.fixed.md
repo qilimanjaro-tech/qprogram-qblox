@@ -1,0 +1,1 @@
+`qp.qblox.scope` now raises `ValidationError` when `averaging` is not a `bool`. Values such as `"yes"`, `1` or `None` used to build and compile, and only failed in the Qblox driver at execution. `trigger_level` now accepts any real number in `[-1, 1]`, numpy integers and `np.float32` included, and stores it as a `float`.

@@ -155,7 +155,7 @@ body:
 
 When the program is built in another module and the handle is out of reach, read the trace by name instead: `result.get("scope0", field="raw")`. Pass `name=` to choose the name, for example when a program scopes several QRMs.
 
-Three things are checked at the call, and each raises `ValidationError`: a `trigger_level` outside `[-1, 1]`, a bus the program already scopes, and a `name` another measurement already uses. What depends on the wiring is the platform's to check: that the bus is on a QRM, that no two scoped buses share one, and that a scope triggered by the sequencer has an acquisition on its bus to trigger it. The bus check runs only at the call, so a program loaded from a `.qp` file or remapped with `rebind` can still scope one bus twice, and the platform's check catches that too.
+Four things are checked at the call, and each raises `ValidationError`: an `averaging` that is not a `bool`, a `trigger_level` outside `[-1, 1]`, a bus the program already scopes, and a `name` another measurement already uses. What depends on the wiring is the platform's to check: that the bus is on a QRM, that no two scoped buses share one, and that a scope triggered by the sequencer has an acquisition on its bus to trigger it. The bus check runs only at the call, so a program loaded from a `.qp` file or remapped with `rebind` can still scope one bus twice, and the platform's check catches that too.
 
 The writer always emits `name=`. A hand-written `qblox.scope` line without a name is refused on load, rather than named from the `m0`, `m1`, ... counter of the acquisitions.
 

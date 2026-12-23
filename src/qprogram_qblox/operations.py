@@ -33,6 +33,7 @@ A class declares `BUS_ATTRS` and
 
 from __future__ import annotations
 
+from numbers import Real
 from typing import TYPE_CHECKING, ClassVar
 
 from qprogram.errors import ValidationError
@@ -134,10 +135,12 @@ class Scope(MeasurementOperation):
             only. Applied to both input paths. Default ``True``.
         trigger_level (float | None): ``None`` triggers on the sequencer's acquisitions. A number in
             ``[-1, 1]`` triggers instead when the input crosses that level, on both input paths.
+            Any real number is accepted, numpy scalars included, and stored as a ``float``.
             Default ``None``.
 
     Raises:
-        ValidationError: If ``trigger_level`` is not ``None`` or a number in ``[-1, 1]``.
+        ValidationError: If ``averaging`` is not a ``bool``, or if ``trigger_level`` is not ``None``
+            or a number in ``[-1, 1]``.
     """
 
     def __init__(
@@ -147,17 +150,18 @@ class Scope(MeasurementOperation):
         averaging: bool = True,
         trigger_level: float | None = None,
     ) -> None:
+        if not isinstance(averaging, bool):
+            msg = f"averaging must be a bool, got {averaging!r}"
+            raise ValidationError(msg)
         if trigger_level is not None and (
-            isinstance(trigger_level, bool)
-            or not isinstance(trigger_level, int | float)
-            or not -1 <= trigger_level <= 1
+            isinstance(trigger_level, bool) or not isinstance(trigger_level, Real) or not -1 <= trigger_level <= 1
         ):
             msg = f"trigger_level must be None or a number in [-1, 1], got {trigger_level!r}"
             raise ValidationError(msg)
         self.bus = bus
         self.handle = handle
         self.averaging = averaging
-        self.trigger_level = trigger_level
+        self.trigger_level = None if trigger_level is None else float(trigger_level)
         self.fields: tuple[str, ...] = normalize_fields((MeasurementField.RAW,))
 
     def required_capabilities(self) -> set[str]:

@@ -243,6 +243,12 @@ def test_scope_without_a_name_rejected():
         loads(text)
 
 
+def test_scope_averaging_that_is_not_a_bool_rejected_on_load():
+    text = f'{HEADER}\n{REQUIRE}\nbody:\n  qblox.scope "readout" name="scope0" averaging=1\n'
+    with pytest.raises(ParseError, match=r"Line 4: averaging must be a bool, got 1"):
+        loads(text)
+
+
 def test_scope_trigger_level_outside_range_rejected_on_load():
     text = f'{HEADER}\n{REQUIRE}\nbody:\n  qblox.scope "readout" name="scope0" trigger_level=1.5\n'
     with pytest.raises(ParseError, match=r"Line 4: trigger_level must be None or a number in \[-1, 1\], got 1\.5"):
