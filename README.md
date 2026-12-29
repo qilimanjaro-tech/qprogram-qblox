@@ -4,7 +4,7 @@
 
 Qblox extensions for [QProgram](https://github.com/qilimanjaro-tech/qprogram), a Python DSL for pulse-level quantum experiments.
 
-The core DSL knows nothing about any instrument. This package teaches it about the Qblox cluster. It adds seven operations that the portable language does not cover, a capability profile that says what QCM and QRM sequencers accept, and `.qp` serialization for everything it adds. Importing the package is the whole activation step.
+The core DSL knows nothing about any instrument. This package teaches it about the Qblox cluster. It adds eight operations that the portable language does not cover, a capability profile that says what QCM and QRM sequencers accept, and `.qp` serialization for everything it adds. Importing the package is the whole activation step.
 
 ## Installation
 
@@ -57,7 +57,7 @@ print(population.dims, population.shape)  # ('angle',) (21,)
 
 ## What you get
 
-- **Seven operations under `program.qblox`.** `acquire` reads a bus without playing a readout pulse, and `scope` records the raw ADC trace of the bus's QRM for the run. `set_markers` and `set_trigger` drive the digital outputs, `wait_trigger` waits on a digital input. `set_acquisition_threshold` and `set_acquisition_rotation` configure thresholded acquisition, and take effect off the sequencer as slow-control parameter writes at execution time.
+- **Eight operations under `program.qblox`.** `acquire` reads a bus without playing a readout pulse, and `scope` records the raw ADC trace of the bus's QRM for the run. `set_markers` and `set_trigger` drive the digital outputs, `wait_trigger` waits on a digital input. `set_phase_delta` shifts the NCO phase relative to its current value. `set_acquisition_threshold` and `set_acquisition_rotation` configure thresholded acquisition, and take effect off the sequencer as slow-control parameter writes at execution time.
 - **Typed or dynamic access.** `qprogram_qblox.QProgram` has `.qblox` typed for autocomplete, `QbloxMixin` composes with other vendor mixins, and the plain `qprogram.QProgram` gets the same namespace at runtime once this package is imported.
 - **A capability profile.** `QBLOX_DEFAULT_V1` declares the operations, waveforms, measurement fields, and limits of a qblox-driven bus, plus the two constraints the hardware imposes: an arbitrary-valued sweep cannot drive a wait duration, and sweeping the `duration` or `num_sigmas` of an `IQDrag` forces its loop to iterate host-side.
 - **Round-tripping `.qp` files.** Every operation serializes as `qblox.<name> <args>` and reloads to a structurally equal program. Files carry `require qblox 0.3`, which the parser checks against the installed version.

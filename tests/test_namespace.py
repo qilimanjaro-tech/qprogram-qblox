@@ -23,7 +23,7 @@ from __future__ import annotations
 import math
 
 import pytest
-from qprogram import MeasurementHandle, ValidationError, Variable
+from qprogram import BusSchema, MeasurementHandle, ValidationError, Variable
 from qprogram.vendor import VendorNamespace
 
 from qprogram_qblox import QProgram as QbloxQProgram
@@ -34,6 +34,7 @@ from qprogram_qblox.operations import (
     SetAcquisitionRotation,
     SetAcquisitionThreshold,
     SetMarkers,
+    SetPhaseDelta,
     SetTrigger,
     WaitTrigger,
 )
@@ -220,6 +221,39 @@ def test_wait_trigger_default_port(qblox_program):
     qblox_program.qblox.wait_trigger("drive", duration=500)
     op = qblox_program.body.elements[0]
     assert op.port is None
+
+
+# ---------------------------------------------------------------------------
+# set_phase_delta
+# ---------------------------------------------------------------------------
+
+
+def test_set_phase_delta_with_float(qblox_program):
+    assert qblox_program.qblox.set_phase_delta("drive", -math.pi / 2) is None
+    op = qblox_program.body.elements[0]
+    assert isinstance(op, SetPhaseDelta)
+    assert op.bus == "drive"
+    assert op.phase == pytest.approx(-math.pi / 2)
+
+
+def test_set_phase_delta_with_expression(qblox_program):
+    v = Variable("phi")
+    qblox_program.qblox.set_phase_delta("drive", v)
+    op = qblox_program.body.elements[0]
+    assert op.phase is v
+
+
+def test_set_phase_delta_keeps_consecutive_kicks_apart(qblox_program):
+    """Each kick is a node of its own: adding them up is the platform's job."""
+    qblox_program.qblox.set_phase_delta("drive", math.pi / 2)
+    qblox_program.qblox.set_phase_delta("drive", math.pi / 2)
+    assert [op.phase for op in qblox_program.body.elements] == [math.pi / 2, math.pi / 2]
+
+
+def test_set_phase_delta_rejects_a_bus_from_another_schema(qblox_program):
+    other = BusSchema.fluxonium()
+    with pytest.raises(ValidationError):
+        qblox_program.qblox.set_phase_delta(other.q[0].drive, math.pi / 2)
 
 
 # ---------------------------------------------------------------------------

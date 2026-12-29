@@ -121,11 +121,11 @@ for diagnostic in diagnostics:
 
 The trace comes from the `scope` operation instead, documented in [Operations](operations.md). Its node requires `vendor.qblox.scope` and not `measure.fields.raw`, so leaving the field out does not block it.
 
-### Vendor operations, 7 tokens
+### Vendor operations, 8 tokens
 
-`vendor.qblox.acquire`, `vendor.qblox.scope`, `vendor.qblox.set_markers`, `vendor.qblox.set_trigger`, `vendor.qblox.wait_trigger`, `vendor.qblox.set_acquisition_threshold`, `vendor.qblox.set_acquisition_rotation`.
+`vendor.qblox.acquire`, `vendor.qblox.scope`, `vendor.qblox.set_markers`, `vendor.qblox.set_trigger`, `vendor.qblox.wait_trigger`, `vendor.qblox.set_phase_delta`, `vendor.qblox.set_acquisition_threshold`, `vendor.qblox.set_acquisition_rotation`.
 
-One per operation in the namespace. All seven qblox operations declare `bus` as their only bus attribute, so all seven route to the bus slot, which is why their tokens live here rather than on the platform profile. [Operations](operations.md) documents each one.
+One per operation in the namespace. All eight qblox operations declare `bus` as their only bus attribute, so all eight route to the bus slot, which is why their tokens live here rather than on the platform profile. [Operations](operations.md) documents each one.
 
 The tokens are registered with the core `CAPABILITY_REGISTRY` before the profile is constructed, because `Profile.__post_init__` rejects a token it has never seen.
 

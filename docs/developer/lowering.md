@@ -1,6 +1,6 @@
 # Lowering onto hardware
 
-This page is for the person writing the platform: the code that takes a validated `QProgram` and drives real Qblox instruments with it. It covers what each module of this package owns, what runs when the package is imported, what a platform has to do with each of the seven operations, which conversions the DSL leaves to the platform on purpose, and how the capability profile limits what a platform may accept.
+This page is for the person writing the platform: the code that takes a validated `QProgram` and drives real Qblox instruments with it. It covers what each module of this package owns, what runs when the package is imported, what a platform has to do with each of the eight operations, which conversions the DSL leaves to the platform on purpose, and how the capability profile limits what a platform may accept.
 
 The core DSL's [building a vendor extension](https://qilimanjaro-tech.github.io/qprogram/developer/vendor-extensions.html) page is the general template. This page is the qblox half of it.
 
@@ -9,7 +9,7 @@ The core DSL's [building a vendor extension](https://qilimanjaro-tech.github.io/
 ```
 src/qprogram_qblox/
 ├── __init__.py      # the registration calls, __version__, the pre-combined QProgram
-├── operations.py    # seven Operation subclasses: the AST nodes
+├── operations.py    # eight Operation subclasses: the AST nodes
 ├── namespace.py     # QbloxNamespace: one typed method per operation
 ├── mixin.py         # QbloxMixin: the .qblox property, for autocomplete
 └── profiles.py      # capability tokens, QBLOX_DEFAULT_V1, two predicates
@@ -17,7 +17,7 @@ src/qprogram_qblox/
 
 | Module          | What it owns                                                                                                                                                                                    |
 |-----------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `operations.py` | The seven node classes. Each holds its arguments as plain attributes and declares the capability tokens that instance needs. This is the module a compiler reads.                                 |
+| `operations.py` | The eight node classes. Each holds its arguments as plain attributes and declares the capability tokens that instance needs. This is the module a compiler reads.                                 |
 | `namespace.py`  | The builder surface. One typed method per operation, each constructing a node and handing it to `VendorNamespace._append` (or `_append_measurement` for `acquire` and `scope`). The only logic is `scope`'s: its `scope0`, `scope1`, ... names and its check that no bus is scoped twice. |
 | `mixin.py`      | The `.qblox` property, which instantiates `QbloxNamespace` once and caches it on the program instance. Autocomplete only; the runtime lookup works without it.                                    |
 | `profiles.py`   | The `vendor.qblox.*` token registrations, the `QBLOX_DEFAULT_V1` profile, and the two predicates that encode hardware constraints.                                                               |
@@ -38,7 +38,7 @@ Importing `qprogram_qblox` is the activation step, and it is the only one. `__in
 3. **Operations.** One `register_vendor_operation("qblox", name, cls)` call per class. `acquire` and `scope` additionally pass measurement callbacks, so their handles serialize as a `name="..."` keyword like every other measurement. `acquire` takes the core pair; `scope` takes the core writer and a parser of its own, which refuses a line without a name instead of naming it from the acquisitions' `m0`, `m1`, ... counter.
 4. **Profile.** `_register()` from `profiles.py` puts `QBLOX_DEFAULT_V1` on the global profile registry, where `CompilerCapabilities.from_profile` finds it by name.
 
-One more registration runs before all four, as a side effect of importing `profiles.py` at the top of `__init__.py`: `register_capability_tokens` adds the seven `vendor.qblox.*` tokens. It has to run before the profile object is constructed, because `Profile.__post_init__` rejects a capability set naming a token nobody registered. That is the check that turns a typo into an import error instead of a silent validation miss.
+One more registration runs before all four, as a side effect of importing `profiles.py` at the top of `__init__.py`: `register_capability_tokens` adds the eight `vendor.qblox.*` tokens. It has to run before the profile object is constructed, because `Profile.__post_init__` rejects a capability set naming a token nobody registered. That is the check that turns a typo into an import error instead of a silent validation miss.
 
 The typed mixin registers nothing. Nothing in `mixin.py` runs at import beyond the class definition, because `.qblox` is a property that builds the namespace on first access.
 
@@ -68,7 +68,7 @@ vendor:    0.3.0
 acquire:   Acquire
 set_markers name: ('qblox', 'set_markers')
 profile:   qblox-default-v1
-tokens:    ['vendor.qblox.acquire', 'vendor.qblox.scope', 'vendor.qblox.set_acquisition_rotation', 'vendor.qblox.set_acquisition_threshold', 'vendor.qblox.set_markers', 'vendor.qblox.set_trigger', 'vendor.qblox.wait_trigger']
+tokens:    ['vendor.qblox.acquire', 'vendor.qblox.scope', 'vendor.qblox.set_acquisition_rotation', 'vendor.qblox.set_acquisition_threshold', 'vendor.qblox.set_markers', 'vendor.qblox.set_phase_delta', 'vendor.qblox.set_trigger', 'vendor.qblox.wait_trigger']
 namespace: QbloxNamespace
 ```
 
@@ -127,6 +127,7 @@ Two things to do before lowering anything. Call `program.expand()` if `program.f
 | `set_markers`                      | `qblox.set_markers "drive_q0" "0001"`                        | Drive the four marker outputs of that bus's module with the mask.                               |
 | `set_trigger`                      | `qblox.set_trigger q[0].drive 40 outputs=[1, 2]`             | Assert the named trigger outputs for the duration, at the requested edge of the operation.      |
 | `wait_trigger`                     | `qblox.wait_trigger q[0].drive 100 port=1`                   | Block the sequencer until a trigger arrives on the port, giving up after the timeout.           |
+| `set_phase_delta`                  | `qblox.set_phase_delta q[0].drive phi`                       | Shift the phase of the sequencer's NCO, converted to the instrument's units.                    |
 | `set_acquisition_threshold`        | `qblox.set_acquisition_threshold q[0].readout 0.42`          | Write the sequencer's thresholded-acquisition threshold. No sequencer instruction.              |
 | `set_acquisition_rotation`         | `qblox.set_acquisition_rotation q[0].readout angle`          | Write `thresholded_acq_rotation`, converted to degrees. No sequencer instruction.               |
 
@@ -177,6 +178,16 @@ The node also says nothing about duration. It carries a mask and a bus; when the
 
 What happens when the timeout expires is not in the node. Pick a policy, and document it: continuing and failing the shot are both defensible, and a program cannot tell them apart from the DSL side.
 
+### `set_phase_delta`
+
+`SetPhaseDelta(bus, phase)` maps to the Q1ASM instruction `set_ph_delta`. The program promises that kicks add up, and three properties of the instruction decide how a platform keeps that promise.
+
+- `phase` is in radians and may be negative or larger than a full turn. The instruction takes an integer from 0 to 10⁹ for one turn, so wrap first and convert second: `round((phase % (2 * math.pi)) / (2 * math.pi) * 1e9)`.
+- The instruction is latched: it takes effect at the next real-time instruction that updates parameters, such as `play` or `upd_param`, and a `wait` is not one of them. Two `set_ph_delta` instructions with no update between them are not documented to add up, so do not emit them that way. Add consecutive kicks into a single instruction, or put an `upd_param` between them and account for the time it takes.
+- Once applied, a kick shifts the phase the NCO has accumulated, so later kicks add to it. `set_ph` writes a separate offset and leaves the kicks alone, and `reset_ph` clears both.
+
+This is the behavior the [Q1ASM reference](https://docs.qblox.com/en/main/products/qblox_instruments/q1/index.html) describes. Older Qblox documentation describes the kick only as an offset on top of `set_ph`, so check it on the firmware you target.
+
 ### `set_acquisition_threshold`
 
 `SetAcquisitionThreshold(bus, value)` is host-side only. It emits no sequencer instruction. The platform writes an instrument parameter at execution time, once per occurrence, in program order relative to the operations around it.
@@ -208,6 +219,7 @@ There is a second reason, and it is the subject of the next section: a swept ang
 | The node holds                       | The instrument wants                   | Who converts                                              |
 |--------------------------------------|----------------------------------------|-----------------------------------------------------------|
 | `angle` in radians                    | degrees in `[0, 360)`                  | Platform: `math.degrees(angle) % 360.0`                   |
+| `phase` in radians, any sign          | an integer from 0 to 10⁹ for a full turn | Platform, wrapping into one turn first                  |
 | `value` in volts after integration    | whatever scale the parameter uses      | Platform                                                  |
 | `duration` in nanoseconds             | sequencer clock cycles                 | Platform, honoring the module's granularity               |
 | `mask` as a four-character string     | marker bits, in the module's order     | Platform                                                  |
@@ -219,7 +231,7 @@ The DSL does check the things it can know about. A bus reference is validated ag
 
 ## Swept arguments evaluate per iteration
 
-Two arguments in this package accept an `Expression`: `set_acquisition_threshold`'s `value` and `set_acquisition_rotation`'s `angle`. Sweeping the rotation is how it is normally calibrated. Everything else takes a plain value.
+Three arguments in this package accept an `Expression`: `set_phase_delta`'s `phase`, `set_acquisition_threshold`'s `value` and `set_acquisition_rotation`'s `angle`. Sweeping the rotation is how it is normally calibrated. Everything else takes a plain value.
 
 An `Expression` is not a value. A `Variable` inside it carries a value only while the loop that binds it is on its current iteration, and the executor sets that value once per iteration. So the platform reads it inside the iteration:
 
@@ -275,13 +287,13 @@ print([round(deg, 1) for deg in written])
 
 Three degrees written for three iterations, from one node. A real platform does the same thing in whichever loop it runs the sweep in.
 
-Which loop that is matters. If the platform steps the sweep from the host, one parameter write per iteration is exactly right. If it compiles the sweep into the sequencer, the angle never reaches the host at all, and a parameter write cannot be part of a real-time sequence. A platform that treats these two operations as host-side only says so in its capabilities: it puts `vendor.qblox.set_acquisition_threshold` and `vendor.qblox.set_acquisition_rotation` in the `host` half of the bus slot and leaves them out of the `rt` half, and it ships a predicate yielding a `DomainConstraint` on the binding loop when the value is swept. That drops the loop to host-side dispatch while the operations around it stay real-time. The core reference platform does exactly this for the core `set_parameter` and `get_parameter`, and it is the pattern to copy. `QBLOX_DEFAULT_V1` itself makes no such split: it is one capability set, and the platform decides which slots to put it in.
+Which loop that is matters. If the platform steps the sweep from the host, one parameter write per iteration is exactly right. If it compiles the sweep into the sequencer, the angle never reaches the host at all, and a parameter write cannot be part of a real-time sequence. A platform that treats the threshold and the rotation as host-side only says so in its capabilities: it puts `vendor.qblox.set_acquisition_threshold` and `vendor.qblox.set_acquisition_rotation` in the `host` half of the bus slot and leaves them out of the `rt` half, and it ships a predicate yielding a `DomainConstraint` on the binding loop when the value is swept. That drops the loop to host-side dispatch while the operations around it stay real-time. The core reference platform does exactly this for the core `set_parameter` and `get_parameter`, and it is the pattern to copy. `QBLOX_DEFAULT_V1` itself makes no such split: it is one capability set, and the platform decides which slots to put it in.
 
 ## What the profile constrains
 
 `QBLOX_DEFAULT_V1` is the bus-level answer to "will this program run here?". It declares four things:
 
-- **Capabilities.** The tokens a qblox-driven bus accepts: nine core bus operations, thirteen waveform tokens, the `iq` and `state` measurement fields, and the seven `vendor.qblox.*` operations. A program using a token the set omits gets one `missing-capability` error per use site, which is how a measurement asking for `raw` is turned away.
+- **Capabilities.** The tokens a qblox-driven bus accepts: nine core bus operations, thirteen waveform tokens, the `iq` and `state` measurement fields, and the eight `vendor.qblox.*` operations. A program using a token the set omits gets one `missing-capability` error per use site, which is how a measurement asking for `raw` is turned away.
 - **Limits.** `min_wait_duration_ns = 4`, checked by the core validator.
 - **Predicates.** Two, described below.
 - **Vendor versions.** `{"qblox": (0, 1, 0)}`, informational: a record of the extension version the profile was written against.
@@ -305,7 +317,7 @@ print(len(qblox_caps.capabilities), "tokens,", qblox_caps.limits)
 ```
 
 ```text
-31 tokens, {'min_wait_duration_ns': 4}
+32 tokens, {'min_wait_duration_ns': 4}
 ```
 
 A real platform maps `(element_kind, bus_kind)` selectors to per-bus slots instead of leaning on `default_bus_profile`, and it fills `rt` and `host` separately where the two differ. It may also tighten any limit at that point with `from_profile(..., limit_overrides={...})`, and it may withhold tokens to hand a narrower grant to one client. What it cannot do is widen: a token that was never registered cannot be named in a profile at all.

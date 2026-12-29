@@ -29,6 +29,7 @@ The builder surface. Each method appends one AST node to the program's current b
         - set_markers
         - set_trigger
         - wait_trigger
+        - set_phase_delta
         - set_acquisition_threshold
         - set_acquisition_rotation
 
@@ -55,6 +56,10 @@ Construct them directly for tests and program transformations; build programs th
       show_root_full_path: false
 
 ::: qprogram_qblox.WaitTrigger
+    options:
+      show_root_full_path: false
+
+::: qprogram_qblox.SetPhaseDelta
     options:
       show_root_full_path: false
 

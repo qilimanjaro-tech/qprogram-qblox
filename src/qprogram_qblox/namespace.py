@@ -35,6 +35,7 @@ from qprogram_qblox.operations import (
     SetAcquisitionRotation,
     SetAcquisitionThreshold,
     SetMarkers,
+    SetPhaseDelta,
     SetTrigger,
     WaitTrigger,
 )
@@ -203,6 +204,24 @@ class QbloxNamespace(VendorNamespace):
                 one attached to the program.
         """
         self._append(WaitTrigger(bus=bus, duration=duration, port=port))
+
+    def set_phase_delta(self, bus: str, phase: float | Expression) -> None:
+        """Append a [`SetPhaseDelta`][qprogram_qblox.SetPhaseDelta] operation.
+
+        Shifts the NCO phase of ``bus`` relative to its current value, where core
+        [`set_phase`][qprogram.QProgram.set_phase] sets an absolute one. Consecutive kicks add up. A later
+        `set_phase` leaves them in place, and [`reset_phase`][qprogram.QProgram.reset_phase] clears them.
+
+        Args:
+            bus (str): Bus whose oscillator phase to shift.
+            phase (float | Expression): Phase shift in radians, positive or negative. Accepts an
+                [`Expression`][qprogram.Expression] so an enclosing loop can sweep it.
+
+        Raises:
+            ValidationError: If ``bus`` is a [`BusRef`][qprogram.BusRef] from another schema than the
+                one attached to the program.
+        """
+        self._append(SetPhaseDelta(bus=bus, phase=phase))
 
     def set_acquisition_threshold(self, bus: str, value: float | Expression) -> None:
         """Append a [`SetAcquisitionThreshold`][qprogram_qblox.SetAcquisitionThreshold] operation.

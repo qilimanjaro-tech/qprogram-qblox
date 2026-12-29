@@ -2,7 +2,7 @@
 
 Qblox extensions for [QProgram](https://qilimanjaro-tech.github.io/qprogram/), a Python DSL for pulse-level quantum experiments.
 
-The core DSL describes what is portable across instruments. This package describes what a Qblox cluster adds on top: acquisitions without a readout pulse, the QRM scope, marker and trigger lines, and thresholded-acquisition setup on the QCM and QRM sequencers. Importing the package registers all of it. Nothing in the core changes.
+The core DSL describes what is portable across instruments. This package describes what a Qblox cluster adds on top: acquisitions without a readout pulse, the QRM scope, marker and trigger lines, relative phase kicks, and thresholded-acquisition setup on the QCM and QRM sequencers. Importing the package registers all of it. Nothing in the core changes.
 
 ## What the qblox namespace gives you
 
@@ -15,6 +15,7 @@ Every operation is reached as `program.qblox.<name>(...)` and writes one `qblox.
 | `set_markers`                 | Drive the four marker outputs from a 4-character mask, for example `"0001"`.                    |
 | `set_trigger`                 | Emit a trigger of a given duration on selected outputs, at the start or end of the operation.   |
 | `wait_trigger`                | Block the sequencer until a trigger arrives on an input port, up to a timeout.                  |
+| `set_phase_delta`             | Shift the NCO phase relative to its current value. Radians, and consecutive kicks add up.       |
 | `set_acquisition_threshold`   | Set the state-discrimination threshold of a readout bus.                                        |
 | `set_acquisition_rotation`    | Rotate the integrated IQ point before it meets the threshold. Radians, as everywhere in the DSL. |
 
