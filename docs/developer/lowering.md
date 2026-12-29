@@ -183,8 +183,8 @@ What happens when the timeout expires is not in the node. Pick a policy, and doc
 `SetPhaseDelta(bus, phase)` maps to the Q1ASM instruction `set_ph_delta`. The program promises that kicks add up, and three properties of the instruction decide how a platform keeps that promise.
 
 - `phase` is in radians and may be negative or larger than a full turn. The instruction takes an integer from 0 to 10⁹ for one turn, so wrap first and convert second: `round((phase % (2 * math.pi)) / (2 * math.pi) * 1e9)`.
-- The instruction is latched: it takes effect at the next real-time instruction that updates parameters, such as `play` or `upd_param`, and a `wait` is not one of them. Two `set_ph_delta` instructions with no update between them are not documented to add up, so do not emit them that way. Add consecutive kicks into a single instruction, or put an `upd_param` between them and account for the time it takes.
-- Once applied, a kick shifts the phase the NCO has accumulated, so later kicks add to it. `set_ph` writes a separate offset and leaves the kicks alone, and `reset_ph` clears both.
+- The instruction is latched: it takes effect at the next real-time instruction that updates parameters, such as `play` or `upd_param`, and a `wait` is not one of them. Two `set_ph_delta` instructions with no update between them are not documented to add up, so do not emit them that way: add consecutive kicks into a single instruction.
+- Once applied, a kick shifts the phase the NCO has accumulated, so later kicks add to it. `set_ph` writes a separate offset and leaves the kicks alone, and `reset_ph` clears both. `reset_ph` is latched too, and its order against a `set_ph_delta` waiting for the same update is not documented, so when a `reset_phase` follows a kick that has not taken effect yet, drop the kick instead of emitting it.
 
 This is the behavior the [Q1ASM reference](https://docs.qblox.com/en/main/products/qblox_instruments/q1/index.html) describes. Older Qblox documentation describes the kick only as an offset on top of `set_ph`, so check it on the firmware you target.
 
