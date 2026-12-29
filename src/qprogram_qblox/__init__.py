@@ -34,7 +34,8 @@ real-time and host-side execution:
 - one-to-one sequencer instructions ([`QbloxNamespace.acquire`][qprogram_qblox.QbloxNamespace.acquire],
   [`QbloxNamespace.set_markers`][qprogram_qblox.QbloxNamespace.set_markers],
   [`QbloxNamespace.set_trigger`][qprogram_qblox.QbloxNamespace.set_trigger],
-  [`QbloxNamespace.wait_trigger`][qprogram_qblox.QbloxNamespace.wait_trigger]);
+  [`QbloxNamespace.wait_trigger`][qprogram_qblox.QbloxNamespace.wait_trigger],
+  [`QbloxNamespace.set_phase_delta`][qprogram_qblox.QbloxNamespace.set_phase_delta]);
 - host-side-only operations ([`QbloxNamespace.scope`][qprogram_qblox.QbloxNamespace.scope],
   [`QbloxNamespace.set_acquisition_threshold`][qprogram_qblox.QbloxNamespace.set_acquisition_threshold],
   [`QbloxNamespace.set_acquisition_rotation`][qprogram_qblox.QbloxNamespace.set_acquisition_rotation]), each a
@@ -104,6 +105,7 @@ from qprogram_qblox.operations import (
     SetAcquisitionRotation,
     SetAcquisitionThreshold,
     SetMarkers,
+    SetPhaseDelta,
     SetTrigger,
     WaitTrigger,
 )
@@ -175,6 +177,7 @@ register_vendor_operation("qblox", "scope", Scope, serialize=measurement_op_seri
 register_vendor_operation("qblox", "set_markers", SetMarkers)
 register_vendor_operation("qblox", "set_trigger", SetTrigger)
 register_vendor_operation("qblox", "wait_trigger", WaitTrigger)
+register_vendor_operation("qblox", "set_phase_delta", SetPhaseDelta)
 register_vendor_operation("qblox", "set_acquisition_threshold", SetAcquisitionThreshold)
 register_vendor_operation("qblox", "set_acquisition_rotation", SetAcquisitionRotation)
 
@@ -201,6 +204,7 @@ __all__ = [
     "SetAcquisitionRotation",
     "SetAcquisitionThreshold",
     "SetMarkers",
+    "SetPhaseDelta",
     "SetTrigger",
     "WaitTrigger",
 ]

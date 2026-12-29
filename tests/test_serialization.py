@@ -36,6 +36,7 @@ from qprogram_qblox.operations import (
     SetAcquisitionRotation,
     SetAcquisitionThreshold,
     SetMarkers,
+    SetPhaseDelta,
     SetTrigger,
     WaitTrigger,
 )
@@ -181,6 +182,35 @@ def test_set_acquisition_rotation_expression_round_trip():
     reloaded = loads(text)
     op = reloaded.body.elements[0]
     assert op.angle.id == v.id  # type: ignore[union-attr]
+
+
+def test_set_phase_delta_round_trip():
+    p = QbloxQProgram()
+    p.qblox.set_phase_delta("drive", -math.pi / 2)
+    text = dumps(p)
+    assert f'qblox.set_phase_delta "drive" {-math.pi / 2!r}' in text
+    reloaded = loads(text)
+    op = reloaded.body.elements[0]
+    assert isinstance(op, SetPhaseDelta)
+    assert op.phase == -math.pi / 2
+    assert reloaded.body == p.body
+
+
+def test_set_phase_delta_swept_in_loop_round_trip(transmon_schema):
+    """A swept kick between two pulses, next to a fixed one."""
+    p = QbloxQProgram(schema=transmon_schema)
+    drive = transmon_schema.q[0].drive
+    phi = p.variable("phi", units="rad")
+    with p.sweep(phi, Range(-math.pi, math.pi, math.pi / 4)):
+        p.play(drive, "half_pi")
+        p.qblox.set_phase_delta(drive, phi)
+        p.qblox.set_phase_delta(drive, math.pi / 2)
+        p.play(drive, "half_pi")
+    text = dumps(p)
+    assert "qblox.set_phase_delta q[0].drive phi" in text
+    reloaded = loads(text)
+    assert dumps(reloaded) == text
+    assert reloaded.body == p.body
 
 
 def test_acquire_emits_name_kwarg():

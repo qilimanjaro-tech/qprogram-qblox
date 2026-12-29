@@ -24,6 +24,7 @@ import math
 
 import pytest
 from qprogram import MeasurementField, MeasurementHandle, ValidationError, Variable
+from qprogram.operations import SetPhase
 from qprogram.waveforms import IQPair, Square
 
 from qprogram_qblox.operations import (
@@ -32,6 +33,7 @@ from qprogram_qblox.operations import (
     SetAcquisitionRotation,
     SetAcquisitionThreshold,
     SetMarkers,
+    SetPhaseDelta,
     SetTrigger,
     WaitTrigger,
 )
@@ -291,6 +293,59 @@ def test_wait_trigger_with_port():
 
 def test_wait_trigger_required_capabilities():
     assert WaitTrigger("bus", duration=500).required_capabilities() == {"vendor.qblox.wait_trigger"}
+
+
+# ---------------------------------------------------------------------------
+# SetPhaseDelta
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("phase", [math.pi / 2, -math.pi / 2, 5 * math.pi, 0.0])
+def test_set_phase_delta_keeps_the_phase_as_written(phase):
+    """Negative kicks and kicks past a full turn are stored verbatim: the platform normalizes."""
+    op = SetPhaseDelta("drive", phase=phase)
+    assert op.bus == "drive"
+    assert op.phase == phase
+
+
+def test_set_phase_delta_with_expression():
+    v = Variable("phi")
+    op = SetPhaseDelta("drive", phase=v)
+    assert op.phase is v
+    assert list(op.variables()) == [v]
+
+
+def test_set_phase_delta_introspection():
+    op = SetPhaseDelta("drive", math.pi / 2)
+    assert list(op.buses()) == ["drive"]
+    assert list(op.waveforms()) == []
+    assert list(op.variables()) == []
+
+
+def test_set_phase_delta_required_capabilities():
+    op = SetPhaseDelta("drive", math.pi / 2)
+    assert op.required_capabilities() == {"vendor.qblox.set_phase_delta"}
+
+
+def test_set_phase_delta_swept_phase_adds_expression_token():
+    op = SetPhaseDelta("drive", Variable("phi"))
+    assert op.required_capabilities() == {
+        "vendor.qblox.set_phase_delta",
+        "expr.variable",
+    }
+
+
+def test_set_phase_delta_is_not_the_absolute_set_phase():
+    """Same bus and same phase, but a kick is not an absolute phase."""
+    assert SetPhaseDelta("drive", math.pi / 2) != SetPhase("drive", math.pi / 2)
+
+
+def test_set_phase_delta_equality():
+    a = SetPhaseDelta("drive", math.pi / 2)
+    b = SetPhaseDelta("drive", math.pi / 2)
+    assert a == b
+    assert hash(a) == hash(b)
+    assert a != SetPhaseDelta("drive", -math.pi / 2)
 
 
 # ---------------------------------------------------------------------------

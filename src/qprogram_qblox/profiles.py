@@ -60,6 +60,7 @@ register_capability_tokens(
     "vendor.qblox.set_markers",
     "vendor.qblox.set_trigger",
     "vendor.qblox.wait_trigger",
+    "vendor.qblox.set_phase_delta",
     "vendor.qblox.set_acquisition_threshold",
     "vendor.qblox.set_acquisition_rotation",
 )
@@ -240,13 +241,14 @@ _VENDOR: frozenset[str] = frozenset(
         "vendor.qblox.set_markers",
         "vendor.qblox.set_trigger",
         "vendor.qblox.wait_trigger",
+        "vendor.qblox.set_phase_delta",
         "vendor.qblox.set_acquisition_threshold",
         "vendor.qblox.set_acquisition_rotation",
     },
 )
 """The ``vendor.qblox.*`` operation tokens.
 
-Every operation this package ships carries a ``bus``, so all seven route to the bus slot. A bus-less
+Every operation this package ships carries a ``bus``, so all eight route to the bus slot. A bus-less
 vendor operation would need its token on the platform slot instead.
 """
 

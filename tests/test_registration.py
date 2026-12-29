@@ -42,6 +42,7 @@ from qprogram_qblox.operations import (
     SetAcquisitionRotation,
     SetAcquisitionThreshold,
     SetMarkers,
+    SetPhaseDelta,
     SetTrigger,
     WaitTrigger,
 )
@@ -68,6 +69,7 @@ def test_all_operations_registered():
         "set_markers": SetMarkers,
         "set_trigger": SetTrigger,
         "wait_trigger": WaitTrigger,
+        "set_phase_delta": SetPhaseDelta,
         "set_acquisition_threshold": SetAcquisitionThreshold,
         "set_acquisition_rotation": SetAcquisitionRotation,
     }

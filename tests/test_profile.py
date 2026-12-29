@@ -107,6 +107,7 @@ def test_qblox_default_profile_carries_bus_side_tokens() -> None:
         "vendor.qblox.acquire",
         "vendor.qblox.scope",
         "vendor.qblox.set_acquisition_rotation",
+        "vendor.qblox.set_phase_delta",
         "waveform.iq_drag",
         "measure.fields.iq",
         "measure.fields.state",
@@ -184,18 +185,33 @@ def test_qblox_vendor_op_validates_clean() -> None:
 
 
 def test_every_vendor_op_in_the_profile_validates_clean() -> None:
-    """One program touching all seven ``vendor.qblox.*`` tokens the profile lists."""
+    """One program touching all eight ``vendor.qblox.*`` tokens the profile lists."""
     caps = _make_caps()
     p = qprogram_qblox.QProgram()
     p.qblox.scope("readout_q0", averaging=False, trigger_level=0.5)
     p.qblox.set_markers("drive_q0", "0001")
     p.qblox.set_trigger("drive_q0", duration=100, outputs=[1, 2], position="end")
     p.qblox.wait_trigger("drive_q0", duration=1000, port=1)
+    p.qblox.set_phase_delta("drive_q0", math.pi / 2)
     p.qblox.set_acquisition_rotation("readout_q0", math.pi / 4)
     p.qblox.set_acquisition_threshold("readout_q0", 0.42)
     p.qblox.acquire("readout_q0", IQPair(I=Square(1.0, 200), Q=Square(1.0, 200)))
     diagnostics = _diagnostics(p, caps)
     assert diagnostics == [], diagnostics
+
+
+def test_swept_phase_delta_stays_real_time() -> None:
+    """The kick is a sequencer instruction, so sweeping it does not send its loop host-side."""
+    caps = _make_caps()
+    p = qprogram_qblox.QProgram()
+    phi = p.variable("phi")
+    with p.sweep(phi, Range(0.0, math.pi, math.pi / 4)):
+        p.qblox.set_phase_delta("drive_q0", phi)
+        p.play("drive_q0", IQDrag(amplitude=0.5, duration=40, num_sigmas=4, drag_coefficient=0.1))
+    diagnostics, plan = validate(p, caps)
+    assert diagnostics == [], diagnostics
+    sweep_block = next(n for n in p.body.walk() if isinstance(n, Sweep))
+    assert "rt" in plan[sweep_block]
 
 
 # ---------------------------------------------------------------------------

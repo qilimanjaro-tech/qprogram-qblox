@@ -8,7 +8,7 @@ program.qblox.<operation>(...)
 
 Importing `qprogram_qblox` registers the namespace, so the call works on any `QProgram` instance. The `QProgram` re-exported from this package is the same class with a typed `.qblox` property, which is what gives editors autocomplete. See [Getting started](../getting-started.md) for the two import styles.
 
-There are seven operations. Four are sequencer instructions; three are host-side parameter sets.
+There are eight operations. Five are sequencer instructions; three are host-side parameter sets.
 
 | Operation                   | Kind                    | Lowers to                                                 |
 |-----------------------------|-------------------------|-----------------------------------------------------------|
@@ -17,6 +17,7 @@ There are seven operations. Four are sequencer instructions; three are host-side
 | `set_markers`               | sequencer instruction   | A write to the sequencer's marker output register         |
 | `set_trigger`               | sequencer instruction   | A trigger pulse on the sequencer's trigger outputs        |
 | `wait_trigger`              | sequencer instruction   | A blocking wait on the sequencer's trigger input          |
+| `set_phase_delta`           | sequencer instruction   | A phase kick on the sequencer's NCO                       |
 | `set_acquisition_threshold` | host-side parameter set | A slow-control parameter write before the sequence starts |
 | `set_acquisition_rotation`  | host-side parameter set | A slow-control parameter write before the sequence starts |
 
@@ -24,7 +25,7 @@ QProgram itself draws no line between the two kinds. Both serialize the same way
 
 ## Conventions
 
-All seven operations take `bus` as their first argument, and it is their only bus attribute. So each one routes to the capability slot of the bus it names, never to the platform slot. A schema-backed `BusRef` is checked against the program's schema; a plain string is not checked at all.
+All eight operations take `bus` as their first argument, and it is their only bus attribute. So each one routes to the capability slot of the bus it names, never to the platform slot. A schema-backed `BusRef` is checked against the program's schema; a plain string is not checked at all.
 
 Every snippet below assumes this preamble:
 
@@ -236,6 +237,46 @@ body:
 
 Capability token: `vendor.qblox.wait_trigger`.
 
+## `set_phase_delta(bus, phase)`
+
+Shift the NCO phase of a bus relative to its current value. Core `set_phase` sets an absolute phase, so a program that wants "a quarter turn from here" has to keep track of where "here" is. A phase kick does not.
+
+| Argument | Meaning                                                                          |
+|----------|----------------------------------------------------------------------------------|
+| `bus`    | Bus whose oscillator phase to shift.                                              |
+| `phase`  | Phase shift in radians, positive or negative. Accepts an `Expression`.            |
+
+Kicks add up. Each one shifts the phase the previous ones left, so two kicks of `π/2` turn the phase by `π`, whether or not a pulse plays between them. The two core phase operations treat the accumulated kicks differently: `set_phase` replaces the absolute phase and leaves the kicks on top of it, and `reset_phase` clears both.
+
+A kick takes no time on the bus. It takes effect with the next pulse or acquisition, and stays in force for everything after it.
+
+```python
+program = QProgram(label="phase-kick", schema=schema)
+phi = program.variable("phi", label="Second pulse phase", units="rad")
+with program.sweep(phi, qp.Linspace(0.0, np.pi, 5)):
+    program.reset_phase(q[0].drive)
+    program.play(q[0].drive, "half_pi_pulse")
+    program.qblox.set_phase_delta(q[0].drive, phi)
+    program.play(q[0].drive, "half_pi_pulse")
+```
+
+```
+body:
+  var phi label="Second pulse phase" units="rad"
+
+  for phi in Linspace(start=0.0, stop=3.141592653589793, num=5):
+    reset_phase q[0].drive
+    play q[0].drive "half_pi_pulse"
+    qblox.set_phase_delta q[0].drive phi
+    play q[0].drive "half_pi_pulse"
+```
+
+The `reset_phase` at the top of the loop matters. Without it the kicks of one iteration carry over into the next.
+
+Values outside `[0, 2π)` are not checked here, and negative ones are ordinary input. The instrument only takes a phase between 0 and a full turn, so normalizing is the platform's job.
+
+Capability tokens: `vendor.qblox.set_phase_delta`, plus one `expr.*` token per expression node kind in `phase`. A literal float contributes none.
+
 ## `set_acquisition_threshold(bus, value)`
 
 Set the qubit-state discrimination threshold on a readout bus. Integrated IQ points above the threshold classify as excited, points below as ground.
@@ -335,16 +376,17 @@ Capability tokens: `vendor.qblox.set_acquisition_rotation`, plus one `expr.*` to
 
 ## What can be swept
 
-Only two arguments in this package accept an `Expression`:
+Only three arguments in this package accept an `Expression`:
 
 | Operation                   | Argument | Type                 |
 |-----------------------------|----------|----------------------|
+| `set_phase_delta`           | `phase`  | `float \| Expression` |
 | `set_acquisition_threshold` | `value`  | `float \| Expression` |
 | `set_acquisition_rotation`  | `angle`  | `float \| Expression` |
 
 Everything else is a build-time constant. `acquire`'s `weights` is a waveform or an alias, `scope`'s `averaging` and `trigger_level` are a `bool` and a `float | None`, `set_markers`'s `mask` is a string, and the `duration`, `outputs`, `port` and `position` arguments of the trigger operations are typed `int`, `list[int] | int | None`, `int | None` and `str`. Sweeping a pulse parameter instead is the usual answer: core `play` takes waveforms whose parameters accept expressions.
 
-The two expression-bearing operations report their expression node kinds in `required_capabilities()`, which is what lets a platform declare that it cannot sweep them. Nothing enforces the type annotations at runtime, so a `Variable` passed to `set_trigger(duration=...)` is accepted and serialized, but reports no `expr.*` token, and a platform gets no signal to reject it.
+The three expression-bearing operations report their expression node kinds in `required_capabilities()`, which is what lets a platform declare that it cannot sweep them. Nothing enforces the type annotations at runtime, so a `Variable` passed to `set_trigger(duration=...)` is accepted and serialized, but reports no `expr.*` token, and a platform gets no signal to reject it.
 
 ## Capability tokens at a glance
 
@@ -355,10 +397,11 @@ The two expression-bearing operations report their expression node kinds in `req
 | `SetMarkers`              | `vendor.qblox.set_markers`                                                    |
 | `SetTrigger`              | `vendor.qblox.set_trigger`                                                    |
 | `WaitTrigger`             | `vendor.qblox.wait_trigger`                                                   |
+| `SetPhaseDelta`           | `vendor.qblox.set_phase_delta`, plus the `expr.*` tokens of `phase`            |
 | `SetAcquisitionThreshold` | `vendor.qblox.set_acquisition_threshold`, plus the `expr.*` tokens of `value`  |
 | `SetAcquisitionRotation`  | `vendor.qblox.set_acquisition_rotation`, plus the `expr.*` tokens of `angle`   |
 
-All seven `vendor.qblox.*` tokens are in `qblox-default-v1`, along with the waveform tokens `Acquire` needs and the `iq` and `state` field tokens, so a bus wired to that profile accepts every operation on this page as long as no measurement asks for `raw`. [Capabilities and profiles](capabilities.md) covers the profile and the two constraints it declares.
+All eight `vendor.qblox.*` tokens are in `qblox-default-v1`, along with the waveform tokens `Acquire` needs and the `iq` and `state` field tokens, so a bus wired to that profile accepts every operation on this page as long as no measurement asks for `raw`. [Capabilities and profiles](capabilities.md) covers the profile and the two constraints it declares.
 
 ## See also
 

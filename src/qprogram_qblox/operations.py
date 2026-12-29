@@ -18,8 +18,9 @@ AST. They are the data nodes: typed attributes plus the capability tokens they r
 to and from ``.qp`` by the vendor registry.
 
 They span both kinds of vendor operation. [`Acquire`][qprogram_qblox.Acquire],
-[`SetMarkers`][qprogram_qblox.SetMarkers], [`SetTrigger`][qprogram_qblox.SetTrigger] and
-[`WaitTrigger`][qprogram_qblox.WaitTrigger] each map to one sequencer instruction;
+[`SetMarkers`][qprogram_qblox.SetMarkers], [`SetTrigger`][qprogram_qblox.SetTrigger],
+[`WaitTrigger`][qprogram_qblox.WaitTrigger] and [`SetPhaseDelta`][qprogram_qblox.SetPhaseDelta] each map to one
+sequencer instruction;
 [`Scope`][qprogram_qblox.Scope], [`SetAcquisitionThreshold`][qprogram_qblox.SetAcquisitionThreshold] and
 [`SetAcquisitionRotation`][qprogram_qblox.SetAcquisitionRotation] map to no sequencer instruction at all and are
 realized as slow-control parameter writes. The AST draws no distinction between the two, and neither does the ``.qp``
@@ -235,6 +236,32 @@ class WaitTrigger(Operation):
     def required_capabilities(self) -> set[str]:
         """Return ``vendor.qblox.wait_trigger``, the operation's identity token."""
         return {"vendor.qblox.wait_trigger"}
+
+
+class SetPhaseDelta(Operation):
+    """A phase kick on a bus: a shift of the NCO phase relative to its current value.
+
+    The relative counterpart of the core [`SetPhase`][qprogram.operations.SetPhase], which sets an absolute phase.
+    Kicks add up: each one shifts the phase the previous ones left, including when several precede the same pulse. A
+    later [`SetPhase`][qprogram.operations.SetPhase] leaves the accumulated kicks in place, and a
+    [`ResetPhase`][qprogram.operations.ResetPhase] clears them.
+
+    Args:
+        bus (str): Bus whose oscillator phase to shift.
+        phase (float | Expression): Phase shift in **radians**, positive or negative. Accepts an
+            [`Expression`][qprogram.Expression] for sweeps. Values outside ``[0, 2π)`` are the platform's to
+            normalize, not this node's: a swept phase has no literal value to check at build time.
+    """
+
+    def __init__(self, bus: str, phase: float | Expression) -> None:
+        self.bus = bus
+        self.phase = phase
+
+    def required_capabilities(self) -> set[str]:
+        """Return ``vendor.qblox.set_phase_delta`` plus the ``phase`` expression tokens."""
+        from qprogram.protocol import expression_tokens  # ruff: ignore[import-outside-top-level]
+
+        return {"vendor.qblox.set_phase_delta"} | expression_tokens(self.phase)
 
 
 class SetAcquisitionThreshold(Operation):

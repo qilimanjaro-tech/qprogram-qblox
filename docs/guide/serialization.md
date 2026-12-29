@@ -140,7 +140,7 @@ Two notes on the table:
 
 Bus paths are promoted back to a `BusRef` only for the attributes an operation lists in its `BUS_ATTRS`, and only against the file's `schema:` block. A quoted bus stays a string even when it looks like a path, so a raw-string bus survives the round trip as a raw string.
 
-Expressions work in the argument positions that accept them. `set_acquisition_threshold` and `set_acquisition_rotation` both take a float or an `Expression`, which is what lets an enclosing loop sweep them:
+Expressions work in the argument positions that accept them. `set_phase_delta`, `set_acquisition_threshold` and `set_acquisition_rotation` all take a float or an `Expression`, which is what lets an enclosing loop sweep them:
 
 ```
   for t in Range(start=0.0, stop=100.0, step=10.0):
